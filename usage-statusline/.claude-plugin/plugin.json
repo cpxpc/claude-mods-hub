@@ -1,9 +1,18 @@
 {
   "name": "usage-statusline",
-  "version": "0.2.0",
-  "description": "A status line with the model, context percentage, folder and effort, plus 5-hour and weekly usage bars with reset times.",
+  "version": "0.3.0",
+  "description": "A status line with the model, context percentage, folder and effort, plus 5-hour and weekly usage bars with reset times. Comes in three styles.",
   "author": {
     "name": "cpxpc"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "userConfig": {
+    "style": {
+      "type": "string",
+      "title": "Style",
+      "description": "original: circles. restyled: shaded bars that change colour. thin: the same with a thin, light track.",
+      "options": ["original", "restyled", "thin"],
+      "default": "original"
+    }
+  }
 }

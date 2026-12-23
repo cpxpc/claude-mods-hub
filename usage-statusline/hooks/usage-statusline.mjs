@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Usage Statusline: model, context %, folder and effort, with 5-hour and
-// weekly usage bars, drawn in the status line under the prompt.
+// weekly usage bars, drawn in the status line under the prompt. The `style`
+// option picks the look: "original", "restyled" or "thin".
 //
 // session.start, session.measure, turn.complete: read the figures again.
 // turn.step: note the effort the main conversation's request really carries.
@@ -12,16 +13,15 @@
 // The host reads on(...) and $.noun.method(...) from source, so they are
 // spelled literally, and helpers that take $ are top-level functions.
 
-// 256-colour palette numbers, so every terminal draws the same shades.
-const BLUE = "ansi256(75)";
-const TEAL = "ansi256(80)";
-const LABEL = "ansi256(245)";
-const DIM = "ansi256(240)";
-const GREEN = "ansi256(114)";
-const AMBER = "ansi256(214)";
-const RED = "ansi256(203)";
+// Colours are 256-colour palette numbers, so every terminal draws the same shades.
 
-// Each level's dots, out of five, and their colour.
+// "restyled" and "thin" share one look, and differ in the empty part of a bar.
+const TRACKS = {
+  restyled: { char: "░", color: "ansi256(240)" },
+  thin: { char: "─", color: "ansi256(250)" },
+};
+
+// Each effort level's dots, out of five, and their colour.
 const EFFORTS = {
   low: { dots: 1, color: "ansi256(245)" },
   medium: { dots: 2, color: "ansi256(80)" },
@@ -30,7 +30,7 @@ const EFFORTS = {
   max: { dots: 5, color: "ansi256(207)" },
 };
 
-// A bar is CELLS wide and moves in eighths of a cell.
+// A fine bar is CELLS wide and moves in eighths of a cell.
 const CELLS = 12;
 const EIGHTHS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
 
@@ -42,7 +42,11 @@ let now = null;
 // Known from the first request on; before that, the mod API doesn't give it.
 let effort;
 
-export function register(on) {
+export function register(on, options) {
+  const track = TRACKS[options?.style];
+  const drawSummary = track ? fineSummary : circleSummary;
+  const drawUsage = track ? fineUsage : circleUsage;
+
   on("session.start", async ($, e, next) => {
     const result = await next(e);
     await refresh($);
@@ -75,11 +79,11 @@ export function register(on) {
       return next(e);
     }
     const { Box, Text } = $.ui.resolve(e);
-    const rows = [summary(Text)];
-    for (const [kind, label, withDate] of [["five_hour", "current", false], ["seven_day", "weekly ", true]]) {
+    const rows = [drawSummary(Text)];
+    for (const [kind, label, withDate] of [["five_hour", "current ", false], ["seven_day", "weekly  ", true]]) {
       const limit = now.limits.find((l) => l.kind === kind);
       if (limit) {
-        rows.push(usage(Text, label, limit, withDate));
+        rows.push(drawUsage(Text, label, limit, withDate, track));
       }
     }
     return Box({ flexDirection: "column", children: rows.slice(0, e.props.maxRows) });
@@ -106,63 +110,109 @@ async function refresh($) {
   }
 }
 
-function summary(Text) {
+// Style "original": a dot for every 10%.
+
+function circleSummary(Text) {
+  const separator = () => Text({ color: "ansi256(242)", children: " │ " });
   const parts = [
-    Text({ color: BLUE, bold: true, children: `◆ ${now.model}` }),
-    separator(Text),
-    Text({ color: LABEL, children: "ctx " }),
-    Text({ color: levelColor(now.percent), children: `${now.percent}%` }),
+    Text({ color: "ansi256(75)", children: now.model }),
+    separator(),
+    Text({ dimColor: true, children: "✍️ " }),
+    Text({ color: "ansi256(71)", children: `${now.percent}%` }),
+    separator(),
+    Text({ color: "ansi256(73)", children: now.folder }),
   ];
-  if (now.folder) {
-    parts.push(separator(Text), Text({ color: TEAL, children: `▸ ${now.folder}` }));
-  }
-  const level = EFFORTS[effort];
-  if (level) {
-    const dots = "●".repeat(level.dots) + "○".repeat(5 - level.dots);
-    parts.push(separator(Text), Text({ color: level.color, children: `${dots} ${effort}` }));
+  if (effort !== undefined) {
+    parts.push(separator(), Text({ color: "ansi256(141)", children: `● ${effort}` }));
   }
   return Text({ wrap: "truncate-end", children: parts });
 }
 
-function separator(Text) {
-  return Text({ color: DIM, children: "  ·  " });
+function circleUsage(Text, label, limit, withDate) {
+  const percent = Math.trunc(limit.percentUsed);
+  const full = Math.max(0, Math.min(10, Math.floor((percent + 5) / 10)));
+  const parts = [
+    Text({ dimColor: true, children: label }),
+    Text({ color: "ansi256(71)", children: "●".repeat(full) }),
+    Text({ color: "ansi256(65)", children: `${"○".repeat(10 - full)} ` }),
+    Text({ color: "ansi256(71)", children: `${percent}%`.padStart(4) }),
+  ];
+  const at = resetDate(limit);
+  if (at) {
+    parts.push(
+      Text({ color: "ansi256(242)", children: " ⟳" }),
+      Text({ dimColor: true, children: ` ${withDate ? `${monthDay(at)}, ` : ""}${clock(at)}` }),
+    );
+  }
+  return Text({ wrap: "truncate-end", children: parts });
 }
 
-function levelColor(percent) {
-  if (percent >= 80) return RED;
-  return percent >= 50 ? AMBER : GREEN;
+// Styles "restyled" and "thin": fine-step bars, coloured by how full they are.
+
+function fineSummary(Text) {
+  const separator = () => Text({ color: "ansi256(240)", children: "  ·  " });
+  const parts = [
+    Text({ color: "ansi256(75)", bold: true, children: `◆ ${now.model}` }),
+    separator(),
+    Text({ color: "ansi256(245)", children: "ctx " }),
+    Text({ color: levelColor(now.percent), children: `${now.percent}%` }),
+  ];
+  if (now.folder) {
+    parts.push(separator(), Text({ color: "ansi256(80)", children: `▸ ${now.folder}` }));
+  }
+  const level = EFFORTS[effort];
+  if (level) {
+    const dots = "●".repeat(level.dots) + "○".repeat(5 - level.dots);
+    parts.push(separator(), Text({ color: level.color, children: `${dots} ${effort}` }));
+  }
+  return Text({ wrap: "truncate-end", children: parts });
 }
 
-function usage(Text, label, limit, withDate) {
+function fineUsage(Text, label, limit, withDate, track) {
   const percent = Math.max(0, Math.min(100, Math.trunc(limit.percentUsed)));
   const color = levelColor(percent);
   // Anything above 0% shows at least the thinnest step.
   const eighths = Math.max(percent > 0 ? 1 : 0, Math.floor((percent * CELLS * 8 + 50) / 100));
   const fill = "█".repeat(Math.floor(eighths / 8)) + EIGHTHS[eighths % 8];
   const parts = [
-    Text({ color: LABEL, children: label }),
-    " ",
+    Text({ color: "ansi256(245)", children: label }),
     Text({ color, children: fill }),
-    Text({ color: DIM, children: "░".repeat(CELLS - fill.length) }),
-    " ",
-    Text({ color, children: `${String(percent).padStart(3)}%` }),
+    Text({ color: track.color, children: track.char.repeat(CELLS - fill.length) }),
+    Text({ color, children: ` ${String(percent).padStart(3)}%` }),
   ];
-  const at = new Date(limit.resetsAt ?? NaN);
-  if (!Number.isNaN(at.getTime())) {
-    parts.push("  ", Text({ color: DIM, children: "↻" }), Text({ dimColor: true, children: ` ${resetTime(at, withDate)}` }));
+  const at = resetDate(limit);
+  if (at) {
+    parts.push(
+      Text({ color: "ansi256(240)", children: "  ↻" }),
+      Text({ dimColor: true, children: ` ${withDate ? `${DAYS[at.getDay()]} ${monthDay(at)}, ` : ""}${clock(at)}` }),
+    );
     const left = countdown(Math.floor((at.getTime() - Date.now()) / 1000));
     if (left) {
-      parts.push(" ", Text({ color: DIM, children: `(in ${left})` }));
+      parts.push(Text({ color: "ansi256(240)", children: ` (in ${left})` }));
     }
   }
   return Text({ wrap: "truncate-end", children: parts });
 }
 
-// Local time, as "7:50pm" or "mon dec 28, 7:00am".
-function resetTime(at, withDate) {
+function levelColor(percent) {
+  if (percent >= 80) return "ansi256(203)";
+  return percent >= 50 ? "ansi256(214)" : "ansi256(114)";
+}
+
+// Reset times, in local time.
+
+function resetDate(limit) {
+  const at = new Date(limit.resetsAt ?? NaN);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+function monthDay(at) {
+  return `${MONTHS[at.getMonth()]} ${at.getDate()}`;
+}
+
+function clock(at) {
   const hours = at.getHours();
-  const time = `${hours % 12 || 12}:${String(at.getMinutes()).padStart(2, "0")}${hours < 12 ? "am" : "pm"}`;
-  return withDate ? `${DAYS[at.getDay()]} ${MONTHS[at.getMonth()]} ${at.getDate()}, ${time}` : time;
+  return `${hours % 12 || 12}:${String(at.getMinutes()).padStart(2, "0")}${hours < 12 ? "am" : "pm"}`;
 }
 
 // "4d 13h" or "1h 59m"; nothing once the time has passed.
