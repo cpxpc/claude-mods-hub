@@ -22,6 +22,8 @@ weekly  ○○○○○○○○○○   1% ⟳ dec 28, 7:00am
 
 It takes the place of your existing `statusLine` output while it's installed. If you installed it before version 0.3.0, updating switches you to `original`.
 
+Prefer a plain script to a mod? The same three styles are in [`statusline-scripts`](statusline-scripts/).
+
 ## Install
 
 You need Claude Code 2.1.287 or later. Usage Statusline has only been tested on 2.1.357.
