@@ -4,7 +4,7 @@
     "name": "cpxpc"
   },
   "metadata": {
-    "description": "Three Claude Code mods from Anthropic's claude-code-playground, with a fix to token-weather. Unofficial, shared as-is."
+    "description": "Claude Code mods: three from Anthropic's claude-code-playground, with a fix to token-weather, and usage-statusline by cpxpc. Unofficial, shared as-is."
   },
   "plugins": [
     {
@@ -21,6 +21,11 @@
       "name": "replay-theater",
       "source": "./replay-theater",
       "description": "Step through the file edits Claude made in the last turn, one diff at a time."
+    },
+    {
+      "name": "usage-statusline",
+      "source": "./usage-statusline",
+      "description": "A status line with the model, context percentage, folder and effort, plus 5-hour and weekly usage bars. By cpxpc, not Anthropic."
     }
   ]
 }
