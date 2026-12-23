@@ -1,6 +1,6 @@
 {
   "name": "usage-statusline",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A status line with the model, context percentage, folder and effort, plus 5-hour and weekly usage bars with reset times.",
   "author": {
     "name": "cpxpc"

@@ -12,12 +12,12 @@ Four [Claude Code](https://code.claude.com/docs/en/plugins) mods, ready to insta
 
 ## My own mod: Usage Statusline
 
-[`usage-statusline`](usage-statusline/) was made by cpxpc. **It is not from Anthropic.** It draws the status line under the prompt: model, context use, folder and effort, plus bars for your 5-hour and weekly usage limits.
+[`usage-statusline`](usage-statusline/) was made by cpxpc. **It is not from Anthropic.** It draws the status line under the prompt: model, context use, folder and effort, plus bars for your 5-hour and weekly usage limits that turn from green to amber to red as they fill.
 
 ```text
-Opus 5.6 │ ✍️ 8% │ my-project │ ● medium
-current ○○○○○○○○○○   3% ⟳ 7:50pm
-weekly  ○○○○○○○○○○   1% ⟳ dec 28, 7:00am
+◆ Opus 5.6  ·  ctx 8%  ·  ▸ my-project  ·  ●●○○○ medium
+current ██████▉░░░░░  57%  ↻ 7:50pm (in 1h 59m)
+weekly  ▏░░░░░░░░░░░   1%  ↻ mon dec 28, 7:00am (in 4d 13h)
 ```
 
 It takes the place of your existing `statusLine` output while it's installed.
